@@ -19,6 +19,10 @@ from services.sheets_service import (
     authenticate_user,
     add_video_request,
     get_user_details
+    add_instagram_queue,
+    get_pending_instagram_uploads,
+    update_instagram_reel_status,
+    update_instagram_post_status
 )
 from services.notification_service import (
     send_email_notification,
@@ -38,6 +42,7 @@ from services.reels_service import (
     create_instagram_reel,
     create_instagram_post
 )
+
 os.makedirs("generated", exist_ok=True)
 
 # ====================== PAGE CONFIG ======================
@@ -317,7 +322,12 @@ with st.sidebar:
 
 # ====================== TABS ======================
 if st.session_state.role == "admin":
-    tab1, tab2 = st.tabs(["🚀 Manual Batch", "⏰ Daily Auto Mode"])
+
+    tab1, tab2, tab3 = st.tabs([
+        "🚀 Manual Batch",
+        "⏰ Daily Auto Mode",
+        "📱 Instagram Queue"
+    ])
 else:
     tab1 = st.container()
     tab2 = None
@@ -444,6 +454,138 @@ if st.session_state.role == "admin" and tab2 is not None:
             st.session_state.is_daily_mode = True
             st.session_state.delay_minutes = delay_minutes
             st.rerun()
+
+# ========================================
+# INSTAGRAM QUEUE
+# ========================================
+
+if st.session_state.role == "admin":
+
+    with tab3:
+
+        st.markdown(
+            "### Instagram Upload Queue"
+        )
+
+        try:
+
+            pending_rows = (
+                get_pending_instagram_uploads()
+            )
+
+            st.write(
+                f"Pending uploads: "
+                f"{len(pending_rows)}"
+            )
+
+            if pending_rows:
+
+                st.dataframe(
+                    pending_rows,
+                    use_container_width=True
+                )
+
+            else:
+
+                st.success(
+                    "No pending Instagram uploads."
+                )
+
+        except Exception as e:
+
+            st.error(str(e))
+    if pending_rows:
+    
+        names = [
+            r["name"]
+            for r in pending_rows
+        ]
+    
+        selected_name = st.selectbox(
+            "Select Reel",
+            names
+        )
+    
+        if st.button(
+            "🧪 Test Upload Reel"
+        ):
+    
+            row = next(
+                r for r in pending_rows
+                if r["name"] == selected_name
+            )
+    
+            try:
+    
+                instagram_url = (
+                    publish_instagram_reel(
+                        row["reel_public_url"],
+                        build_caption(
+                            row["name"],
+                            row["youtube_link"]
+                        )
+                    )
+                )
+    
+                update_instagram_reel_status(
+                    selected_name,
+                    "Uploaded",
+                    instagram_url
+                )
+    
+                st.success(
+                    "Reel Uploaded"
+                )
+    
+            except Exception as e:
+    
+                update_instagram_reel_status(
+                    selected_name,
+                    "Failed",
+                    error=str(e)
+                )
+    
+                st.error(str(e))
+    if st.button(
+        "🚀 Upload All Pending Reels"
+    ):
+    
+        success_count = 0
+    
+        for row in pending_rows:
+    
+            try:
+    
+                instagram_url = (
+                    publish_instagram_reel(
+                        row["reel_public_url"],
+                        build_caption(
+                            row["name"],
+                            row["youtube_link"]
+                        )
+                    )
+                )
+    
+                update_instagram_reel_status(
+                    row["name"],
+                    "Uploaded",
+                    instagram_url
+                )
+    
+                success_count += 1
+    
+            except Exception as e:
+    
+                update_instagram_reel_status(
+                    row["name"],
+                    "Failed",
+                    error=str(e)
+                )
+    
+        st.success(
+            f"{success_count} reels uploaded."
+        )
+
 
 # ====================== BATCH PROCESSING ENGINE ======================
 if st.session_state.batch_running and not st.session_state.stop_batch:
@@ -629,7 +771,13 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
                         post_result = upload_post_to_cloudinary(post_path, current_name)
                         post_public_url = post_result["secure_url"]
                         st.write(f"Cloudinary Post URL: {post_public_url}")
-                
+                        add_instagram_queue(
+                            current_name,
+                            link,
+                            reel_public_url,
+                            post_public_url
+                        )
+
                         # 2. Publish to Instagram
                         st.write("Publishing Instagram Reel...")
                         instagram_reel_url = publish_instagram_reel(reel_public_url, caption)
