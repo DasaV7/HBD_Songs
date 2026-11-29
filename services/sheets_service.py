@@ -326,3 +326,169 @@ def add_instagram_asset(
         status
     ])
 
+# ==========================================
+# INSTAGRAM QUEUE
+# ==========================================
+
+def add_instagram_queue(
+    name,
+    youtube_link,
+    reel_public_url,
+    post_public_url
+):
+
+    spreadsheet = get_spreadsheet()
+
+    ws = spreadsheet.worksheet(
+        "InstagramQueue"
+    )
+
+    ws.append_row([
+        name,
+        datetime.now().strftime(
+            "%Y-%m-%d %H:%M:%S"
+        ),
+        youtube_link,
+        reel_public_url,
+        post_public_url,
+        "Pending",
+        "Pending",
+        "",
+        "",
+        "",
+        ""
+    ])
+
+    return True
+
+
+def get_pending_instagram_uploads():
+
+    spreadsheet = get_spreadsheet()
+
+    ws = spreadsheet.worksheet(
+        "InstagramQueue"
+    )
+
+    records = ws.get_all_records()
+
+    pending = []
+
+    for row in records:
+
+        if (
+            row["reel_status"] != "Uploaded"
+            or
+            row["post_status"] != "Uploaded"
+        ):
+
+            pending.append(row)
+
+    return pending
+
+
+def update_instagram_reel_status(
+    name,
+    status,
+    instagram_url="",
+    error=""
+):
+
+    spreadsheet = get_spreadsheet()
+
+    ws = spreadsheet.worksheet(
+        "InstagramQueue"
+    )
+
+    records = ws.get_all_records()
+
+    for idx, row in enumerate(
+        records,
+        start=2
+    ):
+
+        if row["name"] == name:
+
+            ws.update_cell(
+                idx,
+                6,
+                status
+            )
+
+            ws.update_cell(
+                idx,
+                8,
+                instagram_url
+            )
+
+            ws.update_cell(
+                idx,
+                10,
+                datetime.now().strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                )
+            )
+
+            ws.update_cell(
+                idx,
+                11,
+                error
+            )
+
+            return True
+
+    return False
+
+
+def update_instagram_post_status(
+    name,
+    status,
+    instagram_url="",
+    error=""
+):
+
+    spreadsheet = get_spreadsheet()
+
+    ws = spreadsheet.worksheet(
+        "InstagramQueue"
+    )
+
+    records = ws.get_all_records()
+
+    for idx, row in enumerate(
+        records,
+        start=2
+    ):
+
+        if row["name"] == name:
+
+            ws.update_cell(
+                idx,
+                7,
+                status
+            )
+
+            ws.update_cell(
+                idx,
+                9,
+                instagram_url
+            )
+
+            ws.update_cell(
+                idx,
+                10,
+                datetime.now().strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                )
+            )
+
+            ws.update_cell(
+                idx,
+                11,
+                error
+            )
+
+            return True
+
+    return False
+
