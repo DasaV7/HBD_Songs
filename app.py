@@ -18,7 +18,7 @@ from services.sheets_service import (
     register_user,
     authenticate_user,
     add_video_request,
-    get_user_details
+    get_user_details,
     add_instagram_queue,
     get_pending_instagram_uploads,
     update_instagram_reel_status,
