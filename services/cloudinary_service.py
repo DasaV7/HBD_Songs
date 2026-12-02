@@ -1,5 +1,7 @@
 import cloudinary
 import cloudinary.uploader
+import cloudinary.api
+
 
 import streamlit as st
 
@@ -145,3 +147,61 @@ def cleanup_old_instagram_assets(
             )
 
     return deleted_count
+
+
+
+def get_all_cloudinary_assets():
+
+    reels = cloudinary.api.resources(
+        resource_type="video",
+        type="upload",
+        prefix="birthday_reels/",
+        max_results=500
+    )
+
+    posts = cloudinary.api.resources(
+        resource_type="image",
+        type="upload",
+        prefix="birthday_posts/",
+        max_results=500
+    )
+
+    reel_assets = {}
+
+    for item in reels.get("resources", []):
+
+        public_id = item["public_id"]
+
+        name = (
+            public_id
+            .replace("birthday_reels/", "")
+            .replace("_reel", "")
+        )
+
+        reel_assets[name] = {
+            "reel_url": item["secure_url"],
+            "reel_public_id": public_id,
+            "created_at": item["created_at"],
+        }
+
+    post_assets = {}
+
+    for item in posts.get("resources", []):
+
+        public_id = item["public_id"]
+
+        name = (
+            public_id
+            .replace("birthday_posts/", "")
+            .replace("_post", "")
+        )
+
+        post_assets[name] = {
+            "post_url": item["secure_url"],
+            "post_public_id": public_id,
+            "created_at": item["created_at"],
+        }
+
+    return reel_assets, post_assets
+
+    
