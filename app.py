@@ -527,14 +527,15 @@ if st.session_state.role == "admin":
                 post = posts.get(name)
             
                 add_instagram_queue(
-                    name=name,
-                    youtube_link="",
-                    reel_public_url=reel["reel_url"],
-                    post_public_url=(
-                        post["post_url"]
-                        if post
-                        else ""
-                    )
+                    name=current_name,
+                
+                    youtube_link=link,
+                
+                    reel_public_id=reel_result["public_id"],
+                    reel_public_url=reel_result["secure_url"],
+                
+                    post_public_id=post_result["public_id"],
+                    post_public_url=post_result["secure_url"]
                 )
             
                 added += 1
