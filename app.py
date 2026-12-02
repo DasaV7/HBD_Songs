@@ -505,7 +505,43 @@ if st.session_state.role == "admin":
             "Select Reel",
             names
         )
-    
+        if st.button(
+            "🔄 Scan Cloudinary For Missing Items"
+        ):
+            from services.cloudinary_service import (
+                get_all_cloudinary_assets
+            )
+            
+            reels, posts = get_all_cloudinary_assets()
+            
+            existing = instagram_queue_names()
+            
+            added = 0
+            
+            for name, reel in reels.items():
+            
+                if name in existing:
+                    continue
+            
+                post = posts.get(name)
+            
+                add_instagram_queue(
+                    name=name,
+                    youtube_link="",
+                    reel_public_url=reel["reel_url"],
+                    post_public_url=(
+                        post["post_url"]
+                        if post
+                        else ""
+                    )
+                )
+            
+                added += 1
+            
+            st.success(
+                f"{added} missing entries added."
+            )
+
         if st.button(
             "🧪 Test Upload Reel"
         ):
@@ -546,6 +582,7 @@ if st.session_state.role == "admin":
                 )
     
                 st.error(str(e))
+                
     if st.button(
         "🚀 Upload All Pending Reels"
     ):
