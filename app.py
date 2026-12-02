@@ -584,44 +584,116 @@ if st.session_state.role == "admin":
                 st.error(str(e))
                 
     if st.button(
-        "🚀 Upload All Pending Reels"
-    ):
-    
-        success_count = 0
-    
-        for row in pending_rows:
-    
-            try:
-    
-                instagram_url = (
-                    publish_instagram_reel(
-                        row["reel_public_url"],
-                        build_caption(
-                            row["name"],
-                            row["youtube_link"]
-                        )
+            "🚀 Upload All Pending Reels & Posts"
+        ):
+        
+            reel_success = 0
+            post_success = 0
+            failed_count = 0
+        
+            for row in pending_rows:
+        
+                name = row["name"]
+        
+                caption = build_caption(
+                    name,
+                    row.get(
+                        "youtube_link",
+                        ""
                     )
                 )
-    
-                update_instagram_reel_status(
-                    row["name"],
-                    "Uploaded",
-                    instagram_url
-                )
-    
-                success_count += 1
-    
-            except Exception as e:
-    
-                update_instagram_reel_status(
-                    row["name"],
-                    "Failed",
-                    error=str(e)
-                )
-    
-        st.success(
-            f"{success_count} reels uploaded."
-        )
+        
+                # ====================================
+                # REEL
+                # ====================================
+        
+                try:
+        
+                    if str(
+                        row.get(
+                            "reel_status",
+                            ""
+                        )
+                    ).lower() != "uploaded":
+        
+                        instagram_reel_url = (
+                            publish_instagram_reel(
+                                row["reel_public_url"],
+                                caption
+                            )
+                        )
+        
+                        update_instagram_reel_status(
+                            name,
+                            "Uploaded",
+                            instagram_reel_url,
+                            ""
+                        )
+        
+                        reel_success += 1
+        
+                except Exception as e:
+        
+                    update_instagram_reel_status(
+                        name,
+                        "Failed",
+                        "",
+                        str(e)
+                    )
+        
+                    failed_count += 1
+        
+                # ====================================
+                # POST
+                # ====================================
+        
+                try:
+        
+                    if str(
+                        row.get(
+                            "post_status",
+                            ""
+                        )
+                    ).lower() != "uploaded":
+        
+                        instagram_post_url = (
+                            publish_instagram_post(
+                                row["post_public_url"],
+                                caption
+                            )
+                        )
+        
+                        update_instagram_post_status(
+                            name,
+                            "Uploaded",
+                            instagram_post_url,
+                            ""
+                        )
+        
+                        post_success += 1
+        
+                except Exception as e:
+        
+                    update_instagram_post_status(
+                        name,
+                        "Failed",
+                        "",
+                        str(e)
+                    )
+        
+                    failed_count += 1
+        
+            st.success(
+                f"""
+        ✅ Reels Uploaded: {reel_success}
+        
+        ✅ Posts Uploaded: {post_success}
+        
+        ❌ Failed: {failed_count}
+        """
+            )
+        
+            st.rerun()
 
 
 # ====================== BATCH PROCESSING ENGINE ======================
@@ -811,9 +883,14 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
                         add_instagram_queue(
                             current_name,
                             link,
-                            reel_public_url,
-                            post_public_url
+                        
+                            reel_result["public_id"],
+                            reel_result["secure_url"],
+                        
+                            post_result["public_id"],
+                            post_result["secure_url"]
                         )
+
 
                         # 2. Publish to Instagram
                         st.write("Publishing Instagram Reel...")
