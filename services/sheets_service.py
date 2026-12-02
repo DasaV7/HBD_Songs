@@ -492,3 +492,15 @@ def update_instagram_post_status(
 
     return False
 
+def instagram_queue_names():
+
+    spreadsheet = get_spreadsheet()
+
+    ws = spreadsheet.worksheet(
+        "InstagramQueue"
+    )
+
+    data = ws.get_all_records()
+
+    return {row["name"] for row in data}
+
