@@ -333,7 +333,9 @@ def add_instagram_asset(
 def add_instagram_queue(
     name,
     youtube_link,
+    reel_public_id,
     reel_public_url,
+    post_public_id,
     post_public_url
 ):
 
@@ -343,23 +345,38 @@ def add_instagram_queue(
         "InstagramQueue"
     )
 
+    existing = ws.get_all_records()
+
+    for row in existing:
+
+        if row["name"] == name:
+
+            return False
+
     ws.append_row([
         name,
         datetime.now().strftime(
             "%Y-%m-%d %H:%M:%S"
         ),
         youtube_link,
+
+        reel_public_id,
         reel_public_url,
+        "Pending",
+
+        post_public_id,
         post_public_url,
         "Pending",
-        "Pending",
+
         "",
         "",
+
         "",
         ""
     ])
 
     return True
+
 
 
 def get_pending_instagram_uploads():
@@ -376,11 +393,27 @@ def get_pending_instagram_uploads():
 
     for row in records:
 
-        if (
-            row["reel_status"] != "Uploaded"
-            or
-            row["post_status"] != "Uploaded"
-        ):
+        reel_pending = (
+            str(
+                row.get(
+                    "reel_status",
+                    ""
+                )
+            ).lower()
+            != "uploaded"
+        )
+
+        post_pending = (
+            str(
+                row.get(
+                    "post_status",
+                    ""
+                )
+            ).lower()
+            != "uploaded"
+        )
+
+        if reel_pending or post_pending:
 
             pending.append(row)
 
@@ -417,13 +450,13 @@ def update_instagram_reel_status(
 
             ws.update_cell(
                 idx,
-                8,
+                10,
                 instagram_url
             )
 
             ws.update_cell(
                 idx,
-                10,
+                12,
                 datetime.now().strftime(
                     "%Y-%m-%d %H:%M:%S"
                 )
@@ -431,13 +464,14 @@ def update_instagram_reel_status(
 
             ws.update_cell(
                 idx,
-                11,
+                13,
                 error
             )
 
             return True
 
     return False
+
 
 
 def update_instagram_post_status(
@@ -464,19 +498,19 @@ def update_instagram_post_status(
 
             ws.update_cell(
                 idx,
-                7,
+                9,
                 status
             )
 
             ws.update_cell(
                 idx,
-                9,
+                11,
                 instagram_url
             )
 
             ws.update_cell(
                 idx,
-                10,
+                12,
                 datetime.now().strftime(
                     "%Y-%m-%d %H:%M:%S"
                 )
@@ -484,13 +518,14 @@ def update_instagram_post_status(
 
             ws.update_cell(
                 idx,
-                11,
+                13,
                 error
             )
 
             return True
 
     return False
+
 
 def instagram_queue_names():
 
@@ -504,3 +539,12 @@ def instagram_queue_names():
 
     return {row["name"] for row in data}
 
+def get_all_instagram_queue():
+
+    spreadsheet = get_spreadsheet()
+
+    ws = spreadsheet.worksheet(
+        "InstagramQueue"
+    )
+
+    return ws.get_all_records()
