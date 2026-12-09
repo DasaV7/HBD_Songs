@@ -207,8 +207,8 @@ def create_instagram_reel(name: str, audio_file: str) -> str:
     intro_clip = (
         ImageClip(intro_path)
         .set_duration(3.2)
-        .fadein(0.5)
-        .fadeout(0.5)
+        #.fadein(0.5)
+        #.fadeout(0.5)
     )
     clips.append(intro_clip)
 
