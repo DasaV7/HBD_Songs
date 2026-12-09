@@ -22,6 +22,9 @@ FONT_PATHS = [
     "assets/fonts/Montserrat-Bold.ttf",
 ]
 
+# Add emoji fonts (put the .ttf / .ttc files in assets/fonts/)
+EMOJI_FONT_PATHS = ["assets/fonts/NotoColorEmoji.ttf"]
+
 COLORS = [
     "#FF9AA2", "#FFDAC1", "#E2F0CB", "#B5EAD7",
     "#C7CEEA", "#A0C4FF", "#FFD6A5", "#FFB7B2",
@@ -33,12 +36,15 @@ COLORS = [
 # HELPERS
 # ======================================
 
-def get_font(size: int):
-    for path in FONT_PATHS:
-        try:
-            return ImageFont.truetype(path, size)
-        except Exception:
-            continue
+def get_font(size: int, emoji: bool = False):
+    paths = EMOJI_FONT_PATHS if emoji else FONT_PATHS
+    for path in paths:
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, size)
+            except Exception:
+                continue
+    # last resort
     return ImageFont.load_default()
 
 
@@ -144,16 +150,29 @@ def create_vertical_slide(
 
 def create_instagram_post(name: str) -> str:
     output_path = f"generated/{name}_post.jpg"
+    os.makedirs("generated", exist_ok=True)
 
     img = Image.new("RGB", (1080, 1080), (255, 239, 245))
     draw = ImageDraw.Draw(img)
 
-    title_font = get_font(78)
+    title_font = get_font(78)          # regular text
+    emoji_font = get_font(90, emoji=True)  # larger emoji
     subtitle_font = get_font(38)
 
-    text = f"🎂\nHappy Birthday\n{name}"
+    # Draw the emoji first (centered)
+    emoji = "🎂"
+    draw.text(
+        (540, 320),
+        emoji,
+        font=emoji_font,
+        fill=(120, 80, 140),
+        anchor="mm"
+    )
+
+    # Then the rest of the text
+    text = f"Happy Birthday\n{name}"
     draw.multiline_text(
-        (540, 420),
+        (540, 480),
         text,
         fill=(120, 80, 140),
         font=title_font,
@@ -172,7 +191,6 @@ def create_instagram_post(name: str) -> str:
 
     img.save(output_path, quality=92)
     return output_path
-
 
 # ======================================
 # INSTAGRAM REEL (1080×1920)
