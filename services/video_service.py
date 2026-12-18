@@ -10,11 +10,12 @@ from moviepy.editor import (
     concatenate_videoclips,
     concatenate_audioclips
 )
+from moviepy.audio.fx.all import audio_fadein, audio_fadeout
 
 from PIL import ImageDraw, ImageFont
 import random
 import os
-import re
+import uuid
 
 
 COLORS = [
@@ -62,8 +63,14 @@ def create_slide(text, background, duration, output_file, is_end=False):
     img = Image.open(background).convert("RGBA")
     img = img.resize((1280, 720), Image.LANCZOS)
 
-    dark = Image.new("RGBA", img.size, (0, 0, 0, 90))
-    img = Image.alpha_composite(img, dark)
+    tint = random.choice([
+        (42, 34, 76, 35),
+        (120, 55, 94, 30),
+        (34, 91, 104, 32),
+        (111, 84, 40, 28),
+    ])
+    img = Image.alpha_composite(img, Image.new("RGBA", img.size, (0, 0, 0, 72)))
+    img = Image.alpha_composite(img, Image.new("RGBA", img.size, tint))
     draw = ImageDraw.Draw(img)
 
     font_size = 40 if is_end else 56
@@ -82,22 +89,16 @@ def create_slide(text, background, duration, output_file, is_end=False):
     side, y_pos = get_text_position(filename, is_end=is_end)
 
     lines = text.split("\n")
+    line_widths = []
+    for line in lines:
+        bbox = draw.textbbox((0, 0), line, font=font)
+        line_widths.append(bbox[2] - bbox[0])
+    max_width = max(line_widths, default=0)
 
     # ========== TRUE RIGHT ALIGNMENT (safe) ==========
     if side == "right":
         right_edge = 1190          # safe right edge inside white box
         align = "right"
-
-        # Find the widest line
-        max_width = 0
-        for line in lines:
-            try:
-                bbox = draw.textbbox((0, 0), line, font=font)
-                w = bbox[2] - bbox[0]
-                if w > max_width:
-                    max_width = w
-            except:
-                max_width = 500
 
         # Calculate starting x so the longest line ends at right_edge
         x_pos = right_edge - max_width
@@ -116,6 +117,29 @@ def create_slide(text, background, duration, output_file, is_end=False):
         text_height = 140
 
     y_pos = max(120, min(y_pos, 580 - text_height))
+
+    card_padding = 24
+    card_left = max(28, x_pos - card_padding)
+    card_top = max(55, y_pos - card_padding)
+    card_right = min(1252, x_pos + max_width + card_padding)
+    card_bottom = min(665, y_pos + text_height + card_padding)
+    draw.rounded_rectangle(
+        (card_left, card_top, card_right, card_bottom),
+        radius=28,
+        fill=(255, 255, 255, 38),
+        outline=(255, 255, 255, 145),
+        width=2,
+    )
+
+    accent_colors = ["#FFE1EA", "#FFF0CB", "#DDF7F0", "#E6E8FF"]
+    for _ in range(12):
+        x = random.choice([random.randint(45, 180), random.randint(1100, 1235)])
+        y = random.randint(100, 620)
+        size = random.randint(4, 9)
+        draw.ellipse(
+            (x, y, x + size, y + size),
+            fill=random.choice(accent_colors),
+        )
 
     # Draw shadow
     draw.multiline_text(
@@ -165,14 +189,8 @@ def create_slide(text, background, duration, output_file, is_end=False):
 
 def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
     repeats = max(1, min(5, int(repeats)))
-
-    # Clean old files
-    for f in os.listdir("generated"):
-        if f.startswith("slide") or f.endswith(".mp4"):
-            try:
-                os.remove(os.path.join("generated", f))
-            except:
-                pass
+    os.makedirs("generated", exist_ok=True)
+    generation_id = uuid.uuid4().hex[:8]
 
     audio = AudioFileClip(audio_file)
     background_images = get_media_files("assets/backgrounds", (".jpg", ".jpeg", ".png"))
@@ -192,7 +210,12 @@ def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
 
     # 1. Intro
     intro_text = f"A Special Birthday Video\nFor\n{name}"
-    base_clips.append(create_slide(intro_text, background_images[0], 7, "generated/slide_intro.png"))
+    base_clips.append(create_slide(
+        intro_text,
+        background_images[0],
+        7,
+        f"generated/slide_intro_{generation_id}.png",
+    ))
     used_files["images"].append(os.path.basename(background_images[0]))
 
     # 2. Main slides
@@ -210,7 +233,12 @@ def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
     for i, text in enumerate(main_texts):
         bg = background_images[(i + 1) % len(background_images)]
         used_files["images"].append(os.path.basename(bg))
-        base_clips.append(create_slide(text, bg, 12, f"generated/slide_{i}.png"))
+        base_clips.append(create_slide(
+            text,
+            bg,
+            12,
+            f"generated/slide_{generation_id}_{i}.png",
+        ))
 
     base_video = concatenate_videoclips(base_clips, method="compose")
 
@@ -228,7 +256,13 @@ def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
         "Request Custom Video:\n"
         "https://hbdsongs.streamlit.app"
     )
-    end_clip = create_slide(end_text, background_images[-1], 14, "generated/slide_end.png", is_end=True)
+    end_clip = create_slide(
+        end_text,
+        background_images[-1],
+        14,
+        f"generated/slide_end_{generation_id}.png",
+        is_end=True,
+    )
     used_files["images"].append(os.path.basename(background_images[-1]))
 
     final_video = concatenate_videoclips([main_part, end_clip], method="compose")
@@ -240,18 +274,20 @@ def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
         audio = concatenate_audioclips([audio] * loops)
 
     audio = audio.subclip(0, total_duration)
+    audio = audio.fx(audio_fadein, min(1.2, total_duration / 2))
+    audio = audio.fx(audio_fadeout, min(2.0, total_duration / 2))
     final_video = final_video.set_audio(audio)
 
     # Export
     safe_name = "".join(c for c in name if c.isalnum() or c in (" ", "_", "-")).replace(" ", "_")
-    output_path = f"generated/{safe_name}.mp4"
+    output_path = f"generated/{safe_name}_{generation_id}.mp4"
 
     final_video.write_videofile(
         output_path,
         fps=24,
         codec="libx264",
         audio_codec="aac",
-        temp_audiofile="generated/temp-audio.m4a",
+        temp_audiofile=f"generated/temp-audio-{generation_id}.m4a",
         remove_temp=True,
         threads=2,
         logger=None,

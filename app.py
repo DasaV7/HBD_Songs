@@ -2,6 +2,7 @@ import streamlit as st
 import asyncio
 import os
 import time
+import uuid
 from datetime import datetime
 
 from services.lyrics_service import generate_lyrics
@@ -740,7 +741,11 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
         with st.status(f"Generating **{current_name}**...", expanded=True) as s:
             st.write("Creating lyrics & audio...")
             lyrics = generate_lyrics(current_name, personalized_message)
-            audio_file = f"generated/{current_name}.mp3"
+            safe_name = "".join(
+                c for c in current_name if c.isalnum() or c in (" ", "_", "-")
+            ).replace(" ", "_")
+            generation_id = uuid.uuid4().hex[:8]
+            audio_file = f"generated/{safe_name}_{generation_id}.mp3"
             asyncio.run(generate_audio(lyrics, audio_file))
             time.sleep(0.3)
         
@@ -768,8 +773,7 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
         thumb_path = None
         try:
             from services.youtube_service import create_thumbnail
-            safe_name = "".join(c for c in current_name if c.isalnum() or c in (" ", "_", "-")).replace(" ", "_")
-            thumb_path = f"generated/{safe_name}_thumbnail.jpg"
+            thumb_path = f"generated/{safe_name}_{generation_id}_thumbnail.jpg"
             create_thumbnail(current_name, output_path=thumb_path)
         except Exception as e:
             st.warning(f"Thumbnail skipped: {e}")
@@ -790,7 +794,8 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
                         video_path,
                         f"Happy Birthday {current_name}",
                         personalized_message,
-                        name=current_name
+                        name=current_name,
+                        thumbnail_path=thumb_path,
                     )
                     # ==========================
                     # Upload YouTube Shorts

@@ -2,6 +2,7 @@
 
 import os
 import random
+import uuid
 from PIL import Image, ImageDraw, ImageFont
 from moviepy.editor import (
     ImageClip,
@@ -149,7 +150,7 @@ def create_vertical_slide(
 # ======================================
 
 def create_instagram_post(name: str) -> str:
-    output_path = f"generated/{name}_post.jpg"
+    output_path = f"generated/{name}_{uuid.uuid4().hex[:8]}_post.jpg"
     os.makedirs("generated", exist_ok=True)
 
     img = Image.new("RGB", (1080, 1080), (255, 239, 245))
@@ -198,6 +199,7 @@ def create_instagram_post(name: str) -> str:
 
 def create_instagram_reel(name: str, audio_file: str) -> str:
     os.makedirs("generated", exist_ok=True)
+    generation_id = uuid.uuid4().hex[:8]
 
     # Load vertical backgrounds
     backgrounds = get_media_files(
@@ -218,7 +220,7 @@ def create_instagram_reel(name: str, audio_file: str) -> str:
 
     # ---------- Intro ----------
     intro_text = f"A Special Birthday Video\nFor\n{name}"
-    intro_path = f"generated/{name}_reel_intro.png"
+    intro_path = f"generated/{name}_reel_{generation_id}_intro.png"
     create_vertical_slide(intro_text, backgrounds[0], intro_path)
     used_bgs.append(backgrounds[0])
 
@@ -245,7 +247,7 @@ def create_instagram_reel(name: str, audio_file: str) -> str:
 
     for i, text in enumerate(selected_texts):
         bg = backgrounds[(i + 1) % len(backgrounds)]
-        slide_path = f"generated/{name}_reel_slide_{i}.png"
+        slide_path = f"generated/{name}_reel_{generation_id}_slide_{i}.png"
         create_vertical_slide(text, bg, slide_path)
         used_bgs.append(bg)
 
@@ -265,7 +267,7 @@ def create_instagram_reel(name: str, audio_file: str) -> str:
         "▶ Watch Full Video On YouTube\n\n"
         "🌐 hbdsongs.streamlit.app"
     )
-    outro_path = f"generated/{name}_reel_outro.png"
+    outro_path = f"generated/{name}_reel_{generation_id}_outro.png"
     create_vertical_slide(outro_text, backgrounds[-1], outro_path, is_outro=True)
 
     outro_clip = (
@@ -285,7 +287,7 @@ def create_instagram_reel(name: str, audio_file: str) -> str:
         audio = audio.subclip(0, min(audio.duration, reel.duration))
         reel = reel.set_audio(audio)
 
-    output_path = f"generated/{name}_reel.mp4"
+    output_path = f"generated/{name}_reel_{generation_id}.mp4"
 
     reel.write_videofile(
         output_path,
