@@ -8,11 +8,14 @@ from moviepy.editor import (
     ImageClip,
     AudioFileClip,
     concatenate_videoclips,
-    concatenate_audioclips
+    concatenate_audioclips,
+    CompositeVideoClip,
+    VideoClip,
 )
 from moviepy.audio.fx.all import audio_fadein, audio_fadeout
 
 from PIL import ImageDraw, ImageFont
+import numpy as np
 import random
 import os
 import uuid
@@ -39,6 +42,122 @@ def get_media_files(folder, extensions):
         for f in os.listdir(folder)
         if f.lower().endswith(extensions)
     ]
+
+
+def create_gif_overlay_clip(gif_path, frame_size, opacity):
+    """Decode a short GIF segment as an RGB clip with an alpha mask."""
+    frame_width, frame_height = frame_size
+    sample_fps = 8
+    sample_interval = 1 / sample_fps
+    max_duration = random.uniform(3.5, 6.0)
+
+    with Image.open(gif_path) as gif:
+        source_width, source_height = gif.size
+        if source_width <= 0 or source_height <= 0:
+            raise ValueError("GIF has invalid dimensions")
+
+        if source_width / source_height > 1.45:
+            max_width = int(frame_width * random.uniform(0.62, 0.88))
+            max_height = int(frame_height * random.uniform(0.55, 0.82))
+        else:
+            max_width = int(frame_width * random.uniform(0.34, 0.52))
+            max_height = int(frame_height * random.uniform(0.38, 0.58))
+        scale = min(max_width / source_width, max_height / source_height, 1.35)
+        overlay_size = (
+            max(1, round(source_width * scale)),
+            max(1, round(source_height * scale)),
+        )
+
+        rgb_frames = []
+        alpha_frames = []
+        elapsed = 0.0
+        next_sample = 0.0
+        gif_frames = getattr(gif, "n_frames", 1)
+
+        for frame_index in range(gif_frames):
+            gif.seek(frame_index)
+            frame_duration = max(gif.info.get("duration", 100), 20) / 1000
+            frame_end = elapsed + frame_duration
+            rgba = None
+
+            while next_sample < min(frame_end, max_duration):
+                if rgba is None:
+                    frame = gif.convert("RGBA")
+                    if frame.size != overlay_size:
+                        frame = frame.resize(overlay_size, Image.LANCZOS)
+                    rgba = np.asarray(frame, dtype=np.uint8)
+                    rgb = rgba[:, :, :3]
+                    alpha = rgba[:, :, 3].astype(np.float32) / 255.0 * opacity
+                rgb_frames.append(rgb)
+                alpha_frames.append(alpha)
+                next_sample += sample_interval
+
+            elapsed = frame_end
+            if elapsed >= max_duration:
+                break
+
+        if not rgb_frames:
+            raise ValueError("GIF contains no decodable animation frames")
+
+        clip_duration = min(elapsed, max_duration)
+        if clip_duration <= 0:
+            raise ValueError("GIF animation has no usable duration")
+
+    def frame_at_time(frames, time):
+        frame_index = min(int(time * sample_fps), len(frames) - 1)
+        return frames[frame_index]
+
+    overlay_clip = VideoClip(
+        make_frame=lambda time: frame_at_time(rgb_frames, time),
+        duration=clip_duration,
+    )
+    alpha_clip = VideoClip(
+        make_frame=lambda time: frame_at_time(alpha_frames, time),
+        ismask=True,
+        duration=clip_duration,
+    )
+    return overlay_clip.set_mask(alpha_clip)
+
+
+def add_random_gif_overlay(video, folder="assets/overlays"):
+    """Overlay one randomly chosen readable GIF; keep the video usable if none decode."""
+    candidates = get_media_files(folder, (".gif",))
+    random.shuffle(candidates)
+    failures = []
+
+    for gif_path in candidates:
+        overlay_clip = None
+        try:
+            overlay_clip = create_gif_overlay_clip(
+                gif_path,
+                video.size,
+                opacity=random.uniform(0.32, 0.55),
+            )
+            width, height = overlay_clip.size
+            max_x = max(0, video.w - width)
+            max_y = max(0, video.h - height)
+            x = random.choice([0, max_x, max_x // 2])
+            y = random.choice([0, max_y, max_y // 2])
+            start_max = max(0, video.duration - overlay_clip.duration)
+            start = random.uniform(0, start_max) if start_max else 0
+            composed = CompositeVideoClip(
+                [
+                    video,
+                    overlay_clip.set_start(start).set_position((x, y)),
+                ],
+                size=video.size,
+            )
+            return composed, os.path.basename(gif_path), failures, overlay_clip
+        except (OSError, EOFError, ValueError, SyntaxError) as error:
+            failures.append(f"{os.path.basename(gif_path)}: {error}")
+            print(f"Skipping unreadable GIF overlay {gif_path}: {error}")
+            if overlay_clip is not None:
+                overlay_clip.close()
+                if overlay_clip.mask is not None:
+                    overlay_clip.mask.close()
+
+    return video, None, failures, None
+
 
 def get_text_position(filename: str, is_end: bool = False):
     name = filename.lower().replace("_", " ").replace("-", " ").replace(".", " ")
@@ -266,6 +385,14 @@ def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
     used_files["images"].append(os.path.basename(background_images[-1]))
 
     final_video = concatenate_videoclips([main_part, end_clip], method="compose")
+    final_video, overlay_name, overlay_warnings, overlay_clip = add_random_gif_overlay(
+        final_video
+    )
+    if overlay_name:
+        used_files["overlays"] = [overlay_name]
+    else:
+        used_files["overlays"] = []
+    used_files["overlay_warnings"] = overlay_warnings
 
     # Audio
     total_duration = final_video.duration
@@ -296,5 +423,9 @@ def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
 
     final_video.close()
     audio.close()
+    if overlay_clip is not None:
+        if overlay_clip.mask is not None:
+            overlay_clip.mask.close()
+        overlay_clip.close()
 
     return output_path, used_files

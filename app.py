@@ -756,6 +756,10 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
                 audio_file,
                 repeats=current_repeats
             )
+            if used_files.get("overlays"):
+                st.write(f"Animated overlay: {used_files['overlays'][0]}")
+            for warning in used_files.get("overlay_warnings", []):
+                st.warning(f"Overlay skipped: {warning}")
             st.write("Creating Instagram Reel...")
             reel_path = create_instagram_reel(
                 current_name,
