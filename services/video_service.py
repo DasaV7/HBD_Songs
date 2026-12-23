@@ -9,6 +9,7 @@ from moviepy.editor import (
     AudioFileClip,
     concatenate_videoclips,
     concatenate_audioclips,
+    CompositeAudioClip,
     CompositeVideoClip,
     VideoClip,
 )
@@ -20,6 +21,8 @@ import random
 import os
 import uuid
 
+
+SFX_DIR = "assets/sfx"
 
 COLORS = [
     "#FF9AA2", "#FFDAC1", "#E2F0CB", "#B5EAD7",
@@ -42,6 +45,39 @@ def get_media_files(folder, extensions):
         for f in os.listdir(folder)
         if f.lower().endswith(extensions)
     ]
+
+
+def create_vignette_clip(size, duration):
+    """Static soft-edge vignette that gives every video a cinematic finish."""
+    width, height = size
+    y, x = np.ogrid[:height, :width]
+    dx = (x - width / 2) / (width / 2)
+    dy = (y - height / 2) / (height / 2)
+    distance = np.sqrt(dx ** 2 + dy ** 2) / np.sqrt(2)
+    alpha = np.clip((distance - 0.55) / 0.45, 0, 1) ** 1.6 * 0.38
+    mask = ImageClip(alpha.astype(np.float32), ismask=True)
+    black = ImageClip(np.zeros((height, width, 3), dtype=np.uint8))
+    return black.set_mask(mask).set_duration(duration)
+
+
+def load_sfx(filename, start, volume, max_duration=None):
+    path = os.path.join(SFX_DIR, filename)
+    if not os.path.exists(path):
+        return None
+    clip = AudioFileClip(path)
+    end = min(clip.duration, max_duration) if max_duration else clip.duration
+    return clip.subclip(0, end).volumex(volume).set_start(start)
+
+
+def build_sfx_clips(section_duration, intro_duration, repeats):
+    """Tick at the start, a sting on each 'Happy Birthday' slide, and a chime on the end card."""
+    clips = [load_sfx("tick_tock.mp3", 0, 0.08, max_duration=4)]
+    clips += [
+        load_sfx("game_show.mp3", r * section_duration + intro_duration, 0.20)
+        for r in range(repeats)
+    ]
+    clips.append(load_sfx("magic_chime.mp3", repeats * section_duration, 0.25))
+    return [clip for clip in clips if clip is not None]
 
 
 def create_gif_overlay_clip(gif_path, frame_size, opacity):
@@ -107,12 +143,15 @@ def create_gif_overlay_clip(gif_path, frame_size, opacity):
         frame_index = min(int(time * sample_fps), len(frames) - 1)
         return frames[frame_index]
 
+    def fade_envelope(time):
+        return min(1.0, time / 0.6, max(0.0, (clip_duration - time) / 0.6))
+
     overlay_clip = VideoClip(
         make_frame=lambda time: frame_at_time(rgb_frames, time),
         duration=clip_duration,
     )
     alpha_clip = VideoClip(
-        make_frame=lambda time: frame_at_time(alpha_frames, time),
+        make_frame=lambda time: frame_at_time(alpha_frames, time) * fade_envelope(time),
         ismask=True,
         duration=clip_duration,
     )
@@ -120,10 +159,11 @@ def create_gif_overlay_clip(gif_path, frame_size, opacity):
 
 
 def add_random_gif_overlay(video, folder="assets/overlays"):
-    """Overlay one randomly chosen readable GIF; keep the video usable if none decode."""
+    """Add a vignette and one randomly chosen readable GIF; keep the video usable if no GIF decodes."""
     candidates = get_media_files(folder, (".gif",))
     random.shuffle(candidates)
     failures = []
+    vignette = create_vignette_clip(video.size, video.duration)
 
     for gif_path in candidates:
         overlay_clip = None
@@ -143,6 +183,7 @@ def add_random_gif_overlay(video, folder="assets/overlays"):
             composed = CompositeVideoClip(
                 [
                     video,
+                    vignette,
                     overlay_clip.set_start(start).set_position((x, y)),
                 ],
                 size=video.size,
@@ -156,7 +197,8 @@ def add_random_gif_overlay(video, folder="assets/overlays"):
                 if overlay_clip.mask is not None:
                     overlay_clip.mask.close()
 
-    return video, None, failures, None
+    composed = CompositeVideoClip([video, vignette], size=video.size)
+    return composed, None, failures, None
 
 
 def get_text_position(filename: str, is_end: bool = False):
@@ -403,6 +445,11 @@ def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
     audio = audio.subclip(0, total_duration)
     audio = audio.fx(audio_fadein, min(1.2, total_duration / 2))
     audio = audio.fx(audio_fadeout, min(2.0, total_duration / 2))
+
+    sfx_clips = build_sfx_clips(base_video.duration, base_clips[0].duration, repeats)
+    if sfx_clips:
+        audio = CompositeAudioClip([audio, *sfx_clips]).set_duration(total_duration)
+        audio.fps = 44100
     final_video = final_video.set_audio(audio)
 
     # Export
@@ -427,5 +474,7 @@ def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
         if overlay_clip.mask is not None:
             overlay_clip.mask.close()
         overlay_clip.close()
+    for clip in sfx_clips:
+        clip.close()
 
     return output_path, used_files
