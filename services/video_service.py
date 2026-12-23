@@ -20,7 +20,10 @@ import numpy as np
 import random
 import os
 import uuid
+import shutil
 import subprocess
+
+import imageio_ffmpeg
 
 
 SFX_DIR = "assets/sfx"
@@ -338,9 +341,10 @@ def create_slide(text, background, duration, output_file, is_end=False):
 def create_ambient_loop(video_path, minutes=60):
     """Loop a rendered video into a long screensaver-style file by stream copy (no re-encode)."""
     output_path = os.path.splitext(video_path)[0] + f"_{minutes}min_loop.mp4"
+    ffmpeg_exe = shutil.which("ffmpeg") or imageio_ffmpeg.get_ffmpeg_exe()
     subprocess.run(
         [
-            "ffmpeg", "-y", "-loglevel", "error",
+            ffmpeg_exe, "-y", "-loglevel", "error",
             "-stream_loop", "-1", "-i", video_path,
             "-t", str(minutes * 60), "-c", "copy", output_path,
         ],
