@@ -226,12 +226,11 @@ def create_slide(text, background, duration, output_file, is_end=False):
     img = img.resize((1280, 720), Image.LANCZOS)
 
     tint = random.choice([
-        (42, 34, 76, 35),
-        (120, 55, 94, 30),
-        (34, 91, 104, 32),
-        (111, 84, 40, 28),
+        (42, 34, 76, 12),
+        (120, 55, 94, 10),
+        (34, 91, 104, 11),
+        (111, 84, 40, 9),
     ])
-    img = Image.alpha_composite(img, Image.new("RGBA", img.size, (0, 0, 0, 72)))
     img = Image.alpha_composite(img, Image.new("RGBA", img.size, tint))
     draw = ImageDraw.Draw(img)
 
@@ -279,19 +278,6 @@ def create_slide(text, background, duration, output_file, is_end=False):
         text_height = 140
 
     y_pos = max(120, min(y_pos, 580 - text_height))
-
-    card_padding = 24
-    card_left = max(28, x_pos - card_padding)
-    card_top = max(55, y_pos - card_padding)
-    card_right = min(1252, x_pos + max_width + card_padding)
-    card_bottom = min(665, y_pos + text_height + card_padding)
-    draw.rounded_rectangle(
-        (card_left, card_top, card_right, card_bottom),
-        radius=28,
-        fill=(255, 255, 255, 38),
-        outline=(255, 255, 255, 145),
-        width=2,
-    )
 
     accent_colors = ["#FFE1EA", "#FFF0CB", "#DDF7F0", "#E6E8FF"]
     for _ in range(12):
