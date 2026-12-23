@@ -288,6 +288,7 @@ def upload_video(
     video_title: str | None = None,
     playlist_titles: tuple = FULL_VIDEO_PLAYLISTS,
     post_comment: bool = True,
+    add_one_hour_note: bool = True,
 ) -> str:
     try:
         youtube = get_youtube_service()
@@ -334,6 +335,11 @@ Thank you for watching and Happy Birthday {name}!
             extras += "\n\n▶ Watch more birthday videos:\n" + "\n".join(
                 f"https://www.youtube.com/playlist?list={playlist_id}"
                 for _, playlist_id in playlist_ids
+            )
+        if add_one_hour_note:
+            extras += (
+                "\n\n🎞️ Want a 1-hour version of this video?\n"
+                "Comment on this video on YouTube and ask for it!"
             )
         final_description = final_description.rstrip() + extras
 

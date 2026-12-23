@@ -365,6 +365,16 @@ with tab1:
     with col3:
         repeats = st.selectbox("Length Multiplier", [1, 2, 3], index=0, key="manual_repeats")
 
+    one_hour_help = "Admin only. Renders a 60-minute screensaver version and uploads it to Elegant Birthday Screensavers."
+    include_one_hour = False
+    if st.session_state.role == "admin":
+        include_one_hour = st.checkbox(
+            "🎞️ Also create & upload 1-hour screensaver",
+            value=False,
+            key="manual_one_hour",
+            help=one_hour_help,
+        )
+
     col_a, col_b, col_c = st.columns(3)
     with col_a:
         start_btn = st.button("🚀 Start Batch", type="primary", use_container_width=True,
@@ -417,6 +427,7 @@ with tab1:
         st.session_state.auto_upload = (auto_upload == "Enabled")
         st.session_state.repeats = repeats
         st.session_state.is_daily_mode = False
+        st.session_state.include_one_hour = include_one_hour and st.session_state.role == "admin"
         st.rerun()
 
 # ====================== DAILY AUTO MODE (Admin only) ======================
@@ -440,6 +451,13 @@ if st.session_state.role == "admin" and tab2 is not None:
 
         st.write(f"**Remaining Names:** `{stats.get('remaining', 0)}`")
 
+        include_one_hour_daily = st.checkbox(
+            "🎞️ Also create & upload 1-hour screensaver",
+            value=False,
+            key="auto_one_hour",
+            help="Admin only. Renders a 60-minute screensaver version and uploads it to Elegant Birthday Screensavers.",
+        )
+
         if st.button("▶️ Run Daily Auto Batch Now", type="primary", use_container_width=True):
             today_names = select_next_names(count=2)
             if not today_names:
@@ -455,6 +473,7 @@ if st.session_state.role == "admin" and tab2 is not None:
             st.session_state.auto_upload = True
             st.session_state.repeats = auto_repeats
             st.session_state.is_daily_mode = True
+            st.session_state.include_one_hour = include_one_hour_daily
             st.session_state.delay_minutes = delay_minutes
             st.rerun()
 
@@ -823,6 +842,8 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
                     Watch the full birthday video here:
                     {link}
                     
+                    Want a 1-hour version? Comment on the full video on YouTube and ask for it!
+                    
                     #Shorts
                     #HappyBirthday
                     #BirthdayVideo
@@ -841,23 +862,25 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
                     upload_status = "✅ Uploaded successfully"
 
                     # ==========================
-                    # Upload 1-hour screensaver loop
+                    # Upload 1-hour screensaver loop (admin opt-in only)
                     # ==========================
-                    try:
-                        loop_path = create_ambient_loop(video_path, minutes=60)
-                        loop_link = upload_video(
-                            loop_path,
-                            f"1 Hour Birthday Screensaver for {current_name}",
-                            personalized_message,
-                            name=current_name,
-                            thumbnail_path=thumb_path,
-                            video_title=f"1 Hour Birthday Screensaver for {current_name} | Relaxing 4K Ambience",
-                            playlist_titles=FULL_VIDEO_PLAYLISTS[:1],
-                            post_comment=False,
-                        )
-                        st.success(f"🎞️ 1-hour screensaver uploaded: {loop_link}")
-                    except Exception as e:
-                        st.warning(f"1-hour screensaver upload skipped: {e}")
+                    if st.session_state.get("include_one_hour") and st.session_state.role == "admin":
+                        try:
+                            loop_path = create_ambient_loop(video_path, minutes=60)
+                            loop_link = upload_video(
+                                loop_path,
+                                f"1 Hour Birthday Screensaver for {current_name}",
+                                personalized_message,
+                                name=current_name,
+                                thumbnail_path=thumb_path,
+                                video_title=f"1 Hour Birthday Screensaver for {current_name} | Relaxing 4K Ambience",
+                                playlist_titles=FULL_VIDEO_PLAYLISTS[:1],
+                                post_comment=False,
+                                add_one_hour_note=False,
+                            )
+                            st.success(f"🎞️ 1-hour screensaver uploaded: {loop_link}")
+                        except Exception as e:
+                            st.warning(f"1-hour screensaver upload skipped: {e}")
                     
                     # Always log to History
                     add_to_history(current_name, link or "")

@@ -9,3 +9,4 @@ google-auth
 bcrypt
 twilio
 cloudinary
+imageio-ffmpeg
