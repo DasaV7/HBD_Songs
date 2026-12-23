@@ -20,6 +20,7 @@ import numpy as np
 import random
 import os
 import uuid
+import subprocess
 
 
 SFX_DIR = "assets/sfx"
@@ -348,6 +349,20 @@ def create_slide(text, background, duration, output_file, is_end=False):
     return clip
     
 
+def create_ambient_loop(video_path, minutes=60):
+    """Loop a rendered video into a long screensaver-style file by stream copy (no re-encode)."""
+    output_path = os.path.splitext(video_path)[0] + f"_{minutes}min_loop.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-stream_loop", "-1", "-i", video_path,
+            "-t", str(minutes * 60), "-c", "copy", output_path,
+        ],
+        check=True,
+    )
+    return output_path
+
+
 def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
     repeats = max(1, min(5, int(repeats)))
     os.makedirs("generated", exist_ok=True)
@@ -400,6 +415,20 @@ def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
             12,
             f"generated/slide_{generation_id}_{i}.png",
         ))
+
+    # YouTube chapters: start at 0:00, each at least 10s long.
+    # The intro (7s) is folded into the first main slide so the first chapter sits at 0:00.
+    section_duration = sum(clip.duration for clip in base_clips)
+    slide_starts = [0.0]
+    for clip in base_clips:
+        slide_starts.append(slide_starts[-1] + clip.duration)
+    chapters = []
+    for r in range(repeats):
+        for i, text in enumerate(main_texts):
+            start = 0.0 if (r == 0 and i == 0) else r * section_duration + slide_starts[i + 1]
+            chapters.append((start, " ".join(text.split())[:60]))
+    chapters.append((repeats * section_duration, "Thank You for Watching"))
+    used_files["chapters"] = chapters
 
     base_video = concatenate_videoclips(base_clips, method="compose")
 

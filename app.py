@@ -7,9 +7,10 @@ from datetime import datetime
 
 from services.lyrics_service import generate_lyrics
 from services.audio_service import generate_audio
-from services.video_service import create_video
+from services.video_service import create_video, create_ambient_loop
 from services.youtube_service import upload_video
 from services.youtube_service import upload_short
+from services.youtube_service import FULL_VIDEO_PLAYLISTS
 from services.sheets_service import (
     get_stats,
     select_next_names,
@@ -800,6 +801,7 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
                         personalized_message,
                         name=current_name,
                         thumbnail_path=thumb_path,
+                        chapters=used_files.get("chapters"),
                     )
                     # ==========================
                     # Upload YouTube Shorts
@@ -813,7 +815,7 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
                     
                             reel_path,
                     
-                            f"Happy Birthday {current_name} 🎂 #Shorts",
+                            f"Happy Birthday {current_name} 🎂 Birthday Surprise #Shorts",
                     
                             f"""
                     Happy Birthday {current_name}!
@@ -837,6 +839,25 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
                             f"Shorts upload failed: {e}"
                         )
                     upload_status = "✅ Uploaded successfully"
+
+                    # ==========================
+                    # Upload 1-hour screensaver loop
+                    # ==========================
+                    try:
+                        loop_path = create_ambient_loop(video_path, minutes=60)
+                        loop_link = upload_video(
+                            loop_path,
+                            f"1 Hour Birthday Screensaver for {current_name}",
+                            personalized_message,
+                            name=current_name,
+                            thumbnail_path=thumb_path,
+                            video_title=f"1 Hour Birthday Screensaver for {current_name} | Relaxing 4K Ambience",
+                            playlist_titles=FULL_VIDEO_PLAYLISTS[:1],
+                            post_comment=False,
+                        )
+                        st.success(f"🎞️ 1-hour screensaver uploaded: {loop_link}")
+                    except Exception as e:
+                        st.warning(f"1-hour screensaver upload skipped: {e}")
                     
                     # Always log to History
                     add_to_history(current_name, link or "")

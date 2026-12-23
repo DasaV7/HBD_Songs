@@ -253,24 +253,54 @@ def add_video_to_playlist(youtube, playlist_id: str, video_id: str):
     youtube.playlistItems().insert(part="snippet", body=body).execute()
 
 
+def format_timestamp(seconds: float) -> str:
+    total = int(seconds)
+    hours, remainder = divmod(total, 3600)
+    minutes, secs = divmod(remainder, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes}:{secs:02d}"
+
+
+def post_name_prompt_comment(youtube, video_id: str, name: str):
+    """Post a comment inviting viewers to name someone. The API cannot pin comments."""
+    text = (
+        "🎂 Drop the birthday person's name below! 👇\n"
+        f"Want a video made for {name} or someone you love? "
+        "https://hbdsongs.streamlit.app"
+    )
+    body = {
+        "snippet": {
+            "videoId": video_id,
+            "topLevelComment": {"snippet": {"textOriginal": text}},
+        }
+    }
+    youtube.commentThreads().insert(part="snippet", body=body).execute()
+
+
 def upload_video(
     video_path: str,
     title: str,
     description: str = "",
     name: str = "",
     thumbnail_path: str | None = None,
+    chapters: list | None = None,
+    video_title: str | None = None,
+    playlist_titles: tuple = FULL_VIDEO_PLAYLISTS,
+    post_comment: bool = True,
 ) -> str:
     try:
         youtube = get_youtube_service()
         playlist_ids = []
-        for playlist_title in FULL_VIDEO_PLAYLISTS:
+        for playlist_title in playlist_titles:
             playlist_id = find_playlist_id(youtube, playlist_title)
             if not playlist_id:
                 raise ValueError(f"YouTube playlist not found: {playlist_title}")
             playlist_ids.append((playlist_title, playlist_id))
 
         # Better title
-        final_title = f"Happy Birthday {name}! Elegant Birthday Video | 4K"[:100]
+        final_title = video_title or f"Happy Birthday {name}! Elegant Birthday Video | 4K"
+        final_title = final_title[:100]
 
         # Description with website link
         final_description = f"""🎈 Happy Birthday {name}! 🎂
@@ -294,6 +324,18 @@ Thank you for watching and Happy Birthday {name}!
 
 #HappyBirthday #HappyBirthday{name.replace(" ", "")} #BirthdayVideo #BirthdayWishes #BirthdayScreensaver #4KBirthday #PartyDecor #BirthdayBackground
 """
+
+        extras = ""
+        if chapters:
+            extras += "\n\n⏱ Chapters\n" + "\n".join(
+                f"{format_timestamp(start)} {label}" for start, label in chapters
+            )
+        if playlist_ids:
+            extras += "\n\n▶ Watch more birthday videos:\n" + "\n".join(
+                f"https://www.youtube.com/playlist?list={playlist_id}"
+                for _, playlist_id in playlist_ids
+            )
+        final_description = final_description.rstrip() + extras
 
         body = {
             "snippet": {
@@ -348,6 +390,12 @@ Thank you for watching and Happy Birthday {name}!
                     f"Video uploaded ({video_url}) but could not be added to "
                     f"playlist '{playlist_title}': {e}"
                 ) from e
+
+        if post_comment:
+            try:
+                post_name_prompt_comment(youtube, video_id, name)
+            except Exception as e:
+                st.write(f"Comment skipped: {e}")
 
         # ===== Upload Thumbnail =====
         try:
