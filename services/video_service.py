@@ -224,6 +224,26 @@ def get_text_position(filename: str, is_end: bool = False):
         return "left", 160 if is_end else 240
 
 
+def draw_end_buttons(draw):
+    """Like and Subscribe pills for the end card; YouTube end-screen elements must be added in Studio."""
+    font = None
+    for fpath in FONT_CANDIDATES:
+        try:
+            font = ImageFont.truetype(fpath, 34)
+            break
+        except OSError:
+            continue
+    if font is None:
+        font = ImageFont.load_default()
+
+    for left, right, label, color in (
+        (340, 580, "Like", "#FF9AA2"),
+        (660, 960, "Subscribe", "#A0C4FF"),
+    ):
+        draw.rounded_rectangle((left, 586, right, 640), radius=27, fill=color)
+        draw.text(((left + right) // 2, 613), label, font=font, fill="#FFFFFF", anchor="mm")
+
+
 def create_slide(text, background, duration, output_file, is_end=False):
     img = Image.open(background).convert("RGBA")
     img = img.resize((1280, 720), Image.LANCZOS)
@@ -237,7 +257,7 @@ def create_slide(text, background, duration, output_file, is_end=False):
     img = Image.alpha_composite(img, Image.new("RGBA", img.size, tint))
     draw = ImageDraw.Draw(img)
 
-    font_size = 40 if is_end else 56
+    font_size = 36 if is_end else 56
 
     font = None
     for fpath in FONT_CANDIDATES:
@@ -320,6 +340,7 @@ def create_slide(text, background, duration, output_file, is_end=False):
             outline=(255, 255, 255, 170),
             width=1
         )
+        draw_end_buttons(draw)
     else:
         draw.rounded_rectangle(
             (25, 70, 1260, 650),          # ← Bigger box
@@ -430,11 +451,12 @@ def create_video(name: str, message: str, audio_file: str, repeats: int = 1):
 
     # End slide
     end_text = (
-        "Thank You for Watching!\n\n"
-        "Please Like • Share • Comment\n"
-        "And Subscribe for more videos\n\n"
-        "Request Custom Video:\n"
-        "https://hbdsongs.streamlit.app"
+        "Thank You for Watching!\n"
+        "Watch more birthday videos in our playlists:\n"
+        "Elegant Birthday Screensavers\n"
+        "Happy Birthday Videos 2026\n\n"
+        "Custom video for your loved one?\n"
+        "hbdsongs.streamlit.app"
     )
     end_clip = create_slide(
         end_text,
