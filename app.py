@@ -42,6 +42,7 @@ from services.cloudinary_service import (
 )
 
 from services.special_video_ui import render_name_wish_tab, render_relationship_tab
+from services.retitle_service import render_retitle_panel
 from services.reels_service import (
     create_instagram_reel,
     create_instagram_post
@@ -488,6 +489,8 @@ if st.session_state.role == "admin":
         render_name_wish_tab()
     with tab5:
         render_relationship_tab()
+
+    render_retitle_panel()
 
 # ========================================
 # INSTAGRAM QUEUE
