@@ -41,6 +41,7 @@ from services.cloudinary_service import (
     upload_post_to_cloudinary
 )
 
+from services.special_video_ui import render_name_wish_tab, render_relationship_tab
 from services.reels_service import (
     create_instagram_reel,
     create_instagram_post
@@ -326,10 +327,12 @@ with st.sidebar:
 # ====================== TABS ======================
 if st.session_state.role == "admin":
 
-    tab1, tab2, tab3 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
         "🚀 Manual Batch",
         "⏰ Daily Auto Mode",
-        "📱 Instagram Queue"
+        "📱 Instagram Queue",
+        "🌟 Name Wish Video",
+        "💝 Relationship Song"
     ])
 else:
     tab1 = st.container()
@@ -476,6 +479,15 @@ if st.session_state.role == "admin" and tab2 is not None:
             st.session_state.include_one_hour = include_one_hour_daily
             st.session_state.delay_minutes = delay_minutes
             st.rerun()
+
+# ========================================
+# SPECIAL VIDEOS (Admin only)
+# ========================================
+if st.session_state.role == "admin":
+    with tab4:
+        render_name_wish_tab()
+    with tab5:
+        render_relationship_tab()
 
 # ========================================
 # INSTAGRAM QUEUE
@@ -834,7 +846,7 @@ if st.session_state.batch_running and not st.session_state.stop_batch:
                     
                             reel_path,
                     
-                            f"Happy Birthday {current_name} 🎂 Birthday Surprise #Shorts",
+                            f"Happy Birthday {current_name} Song 🎂 Birthday Wish #Shorts",
                     
                             f"""
                     Happy Birthday {current_name}!

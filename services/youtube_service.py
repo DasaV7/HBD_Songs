@@ -289,6 +289,7 @@ def upload_video(
     playlist_titles: tuple = FULL_VIDEO_PLAYLISTS,
     post_comment: bool = True,
     add_one_hour_note: bool = True,
+    video_description: str | None = None,
 ) -> str:
     try:
         youtube = get_youtube_service()
@@ -300,7 +301,7 @@ def upload_video(
             playlist_ids.append((playlist_title, playlist_id))
 
         # Better title
-        final_title = video_title or f"Happy Birthday {name}! Elegant Birthday Video | 4K"
+        final_title = video_title or f"Happy Birthday {name} Song | Birthday Wish for {name} | Personalized Birthday Video"
         final_title = final_title[:100]
 
         # Description with website link
@@ -326,6 +327,7 @@ Thank you for watching and Happy Birthday {name}!
 #HappyBirthday #HappyBirthday{name.replace(" ", "")} #BirthdayVideo #BirthdayWishes #BirthdayScreensaver #4KBirthday #PartyDecor #BirthdayBackground
 """
 
+        final_description = video_description or final_description
         extras = ""
         if chapters:
             extras += "\n\n⏱ Chapters\n" + "\n".join(
