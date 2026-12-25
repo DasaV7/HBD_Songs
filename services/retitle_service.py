@@ -20,6 +20,8 @@ RULES = [
 
 SKIP_PREFIXES = ("1 Hour", "Birthday Wish for", "Happy Birthday Song for")
 
+BATCH_SIZE = 40
+
 
 def new_title(title):
     for pattern, build_title in RULES:
@@ -71,15 +73,14 @@ def apply_retitles(youtube, pending):
 def render_retitle_panel():
     with st.expander("🏷️ Retitle existing videos (admin)"):
         st.caption(
-            "Rewrites old titles on existing uploads to searchable titles. "
-            "Each update costs about 50 YouTube quota units, so use the limit to stay under the daily quota."
+            f"Each run updates {BATCH_SIZE} videos (about {BATCH_SIZE * 51:,} quota units). "
+            "Run it again after each batch until no titles remain."
         )
-        limit = st.number_input("Max updates this run", min_value=1, max_value=300, value=150, key="retitle_limit")
 
-        if st.button("Preview title changes", key="retitle_preview"):
+        if st.button("Preview next batch", key="retitle_preview"):
             with st.spinner("Reading channel uploads..."):
                 pending, unmatched = plan_retitles(get_youtube_service())
-            st.session_state.retitle_pending = pending[: int(limit)]
+            st.session_state.retitle_pending = pending[:BATCH_SIZE]
             st.session_state.retitle_total = len(pending)
             st.session_state.retitle_unmatched = unmatched
 
@@ -87,14 +88,22 @@ def render_retitle_panel():
         if pending is None:
             return
 
-        st.write(f"{st.session_state.retitle_total} titles need changes. Showing the first {len(pending)}.")
+        total = st.session_state.retitle_total
+        if not pending:
+            st.success("All titles are up to date.")
+            return
+
+        st.write(f"{total} titles still need changes. Next batch: {len(pending)}.")
         for video_id, old, new in pending:
             st.write(f"`{video_id}`: {old}  →  **{new}**")
         for video_id, title in st.session_state.retitle_unmatched:
             st.caption(f"Not matched by any rule (left unchanged): `{video_id}` {title}")
 
-        if pending and st.button("Apply title changes", type="primary", key="retitle_apply"):
+        if st.button("Apply this batch", type="primary", key="retitle_apply"):
             with st.spinner("Updating titles..."):
                 count = apply_retitles(get_youtube_service(), pending)
-            st.success(f"Updated {count} titles. Preview again to continue with the rest.")
+            st.success(
+                f"Updated {count} titles. About {max(total - count, 0)} remain. "
+                "Click Preview next batch to continue."
+            )
             st.session_state.retitle_pending = None
